@@ -1,0 +1,6 @@
+{
+  "name": "CrummyHunt — crummium_wpe",
+  "description": "Lightweight C++17 Linux browser embedding WPE WebKit inside an FLTK desktop window with aggressive low-RAM tuning and display-server-agnostic EGL/SHM rendering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
