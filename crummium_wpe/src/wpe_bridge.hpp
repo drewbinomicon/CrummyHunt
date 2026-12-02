@@ -24,7 +24,9 @@ struct WpeConfig {
     bool ephemeral = true;
     bool shm_only = false;
     bool no_compositing = false;
-    uint32_t memory_limit_mb = 192;
+    uint32_t memory_limit_mb = 384;
+    uint32_t warn_threshold_mb = 188;
+    uint32_t warn_step_mb = 25;
     std::string initial_url = "https://lite.duckduckgo.com/lite/";
     std::string data_dir;
     std::string cache_dir;
@@ -90,6 +92,15 @@ public:
     void reload();
     void stop_loading();
 
+    // On-demand heavy-site / media mode toggle (keeps heavy flags OFF at browser startup).
+    // When enabled, activates MediaSource, WebAudio, WebGL, and on-demand HW acceleration,
+    // raises memory pressure cap, and reloads the active page.
+    void set_media_mode_enabled(bool enabled, bool reload_page = true);
+    bool is_media_mode_enabled() const { return media_mode_enabled_; }
+
+    // Adjusts WebKitMemoryPressureSettings dynamically when the user enlarges the RAM cap.
+    void update_memory_pressure_limit(uint32_t hard_limit_mb);
+
     // Geometry and lifecycle.
     void resize(uint32_t width, uint32_t height, float device_scale);
     void set_focused(bool focused);
@@ -133,6 +144,7 @@ private:
     WpeCallbacks callbacks_;
     bool initialized_ = false;
     bool shutting_down_ = false;
+    bool media_mode_enabled_ = false;
     RenderTransport transport_ = RenderTransport::None;
 
     uint32_t width_ = 1024;

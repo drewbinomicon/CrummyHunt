@@ -11,6 +11,8 @@ import wpeBridgeHppRaw from '../../crummium_wpe/src/wpe_bridge.hpp?raw';
 import wpeBridgeCppRaw from '../../crummium_wpe/src/wpe_bridge.cpp?raw';
 import keymapHppRaw from '../../crummium_wpe/src/keymap.hpp?raw';
 import keymapCppRaw from '../../crummium_wpe/src/keymap.cpp?raw';
+import memMonitorHppRaw from '../../crummium_wpe/src/mem_monitor.hpp?raw';
+import memMonitorCppRaw from '../../crummium_wpe/src/mem_monitor.cpp?raw';
 
 export type CodeLanguage = 'cpp' | 'cmake' | 'bash' | 'markdown';
 
@@ -120,6 +122,20 @@ export const PROJECT_FILES: ProjectFile[] = [
     keymapCppRaw
   ),
   makeFile(
+    'src/mem_monitor.hpp',
+    'Core WPE Bridge',
+    'cpp',
+    'Linux /proc process-tree RSS memory sampler header for CrummyHunt and WPE subprocesses.',
+    memMonitorHppRaw
+  ),
+  makeFile(
+    'src/mem_monitor.cpp',
+    'Core WPE Bridge',
+    'cpp',
+    'Reads live RSS from /proc/<pid>/stat and /proc/<pid>/statm across UI + WPEWebProcess + WPENetworkProcess.',
+    memMonitorCppRaw
+  ),
+  makeFile(
     'scripts/install_deps.sh',
     'Build & Docs',
     'bash',
@@ -178,10 +194,26 @@ export const LOW_RAM_SETTINGS: LowRamSetting[] = [
     searchToken: 'WEBKIT_PROCESS_MODEL_SHARED_SECONDARY_PROCESS',
   },
   {
+    key: 'RSS Warning Guard',
+    value: '188 MB initial, then every +25 MB',
+    scope: 'BrowserWindow + mem_monitor.cpp',
+    impact: 'Polls Linux /proc process-tree RSS while Media is OFF; lets user enlarge cap live or opt into Media mode.',
+    file: 'src/browser_window.cpp',
+    searchToken: 'poll_memory_usage',
+  },
+  {
+    key: 'On-Demand Media Toggle',
+    value: 'OFF at startup (Media: OFF / ON button)',
+    scope: 'WpeBridge::set_media_mode_enabled',
+    impact: 'Loads MSE, WebAudio, WebGL, and HW on-demand only when clicked, silencing RAM warnings without restart.',
+    file: 'src/wpe_bridge.cpp',
+    searchToken: 'set_media_mode_enabled',
+  },
+  {
     key: 'Memory Pressure Limit',
-    value: '192 MB (CLI --mem-limit-mb)',
+    value: '384 MB hard cap (CLI --mem-limit-mb)',
     scope: 'WebKitMemoryPressureSettings',
-    impact: 'Triggers conservative GC at 50%, strict purge at 75%, and clean recycle at 95%.',
+    impact: 'Triggers conservative GC at 50%, strict purge at 75%, and recycle at 95%; expands dynamically with Cap setting.',
     file: 'src/wpe_bridge.cpp',
     searchToken: 'webkit_memory_pressure_settings_set_memory_limit',
   },

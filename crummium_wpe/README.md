@@ -79,13 +79,19 @@ sudo cmake --install build
 ./build/crummium_wpe --shm-only --width 1024 --height 600 https://example.org
 ```
 
+### On-Demand Media/Heavy Mode & RAM Warning Guard
+- **Zero overhead at startup:** MediaSource (MSE), WebAudio, WebGL, MediaStream, and GPU hardware acceleration stay **OFF** when CrummyHunt starts.
+- **Toolbar `Media: OFF` / `Media: ON` button:** Click anytime (for example, on YouTube or heavy interactive apps) to dynamically enable those flags without restarting the browser, raise the memory pressure cap, silence RAM warnings, and reload the current page. Click again to drop back to strict low-RAM defaults.
+- **Live 188 MB / +25 MB RSS warning monitor:** While `Media: OFF` is active, CrummyHunt samples live Linux `/proc` RSS across its UI and WPE child processes every 1.5 seconds. If scrolling a heavy JS feed (such as Facebook) pushes total RSS to **188 MB**, an inline non-blocking warning bar appears—and re-warns every **+25 MB** (`213 MB`, `238 MB`, `263 MB`, ...) unless you enlarge the cap (via the toolbar `Cap:` field or `+50 MB Cap` button) or press `Media: ON`.
+
 ### CLI Options
 | Flag | Description |
 | --- | --- |
 | `--no-compositing` | Sets `WEBKIT_DISABLE_COMPOSITING_MODE=1` before WebKit initializes. |
 | `--shm-only` | Forces WPE FDO SHM buffer export and sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`. |
 | `--persistent` | Disables default ephemeral mode to persist website storage. |
-| `--mem-limit-mb <N>` | Caps `WebKitWebProcess` memory pressure threshold in MB (default `192`). |
+| `--warn-mb <N>` | Initial RSS warning threshold in MB while Media is OFF; repeats every `+25 MB` (default `188`). |
+| `--mem-limit-mb <N>` | Hard `WebKitWebProcess` memory pressure cap in MB (default `384`). |
 | `--width <N>` / `--height <N>` | Sets initial window dimensions (default `1024x720`). |
 | `-h`, `--help` | Prints usage summary. |
 

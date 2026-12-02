@@ -87,6 +87,8 @@ add_executable(crummium_wpe
     src/main.cpp
     src/keymap.hpp
     src/keymap.cpp
+    src/mem_monitor.hpp
+    src/mem_monitor.cpp
     src/wpe_bridge.hpp
     src/wpe_bridge.cpp
     src/gl_viewport.hpp

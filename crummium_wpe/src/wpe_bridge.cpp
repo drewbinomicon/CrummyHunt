@@ -140,8 +140,12 @@ bool WpeBridge::initialize(EGLDisplay egl_display) {
     // -------------------------------------------------------------------------
     // Aggressive Low-RAM WebKitContext / WebsiteDataManager / MemoryPressure
     // -------------------------------------------------------------------------
+    const uint32_t initial_hard_limit = std::max<uint32_t>(
+        config_.memory_limit_mb,
+        config_.warn_threshold_mb + 128u);
+
     WebKitMemoryPressureSettings* mem_pressure = webkit_memory_pressure_settings_new();
-    webkit_memory_pressure_settings_set_memory_limit(mem_pressure, config_.memory_limit_mb);
+    webkit_memory_pressure_settings_set_memory_limit(mem_pressure, initial_hard_limit);
     webkit_memory_pressure_settings_set_conservative_threshold(mem_pressure, 0.50);
     webkit_memory_pressure_settings_set_strict_threshold(mem_pressure, 0.75);
     webkit_memory_pressure_settings_set_kill_threshold(mem_pressure, 0.95);
@@ -280,6 +284,68 @@ void WpeBridge::configure_low_ram_settings(WebKitSettings* settings) {
     // Value 2 corresponds to WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER in WebKit enums.
     set_enum_property_if_supported(obj, "hardware-acceleration-policy", 2);
 #endif
+}
+
+void WpeBridge::set_media_mode_enabled(bool enabled, bool reload_page) {
+    media_mode_enabled_ = enabled;
+    if (!settings_) {
+        return;
+    }
+
+    GObject* obj = G_OBJECT(settings_);
+    const gboolean flag = enabled ? TRUE : FALSE;
+
+    // Only activate heavy media / GPU features on demand after user clicks the toolbar button.
+    webkit_settings_set_enable_mediasource(settings_, flag);
+    webkit_settings_set_enable_webaudio(settings_, flag);
+    webkit_settings_set_enable_webgl(settings_, flag);
+    webkit_settings_set_enable_media_stream(settings_, flag);
+    set_bool_property_if_supported(obj, "enable-encrypted-media", flag);
+
+#ifdef WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND
+    const int hw_policy = enabled
+        ? static_cast<int>(WEBKIT_HARDWARE_ACCELERATION_POLICY_ON_DEMAND)
+        : static_cast<int>(WEBKIT_HARDWARE_ACCELERATION_POLICY_NEVER);
+#else
+    // 0 = ON_DEMAND, 2 = NEVER in standard WebKit enums.
+    const int hw_policy = enabled ? 0 : 2;
+#endif
+    set_enum_property_if_supported(obj, "hardware-acceleration-policy", hw_policy);
+
+    if (enabled) {
+        update_memory_pressure_limit(std::max<uint32_t>(config_.memory_limit_mb, 768u));
+        std::fprintf(stderr, "[CrummyHunt] Media/Heavy flags ENABLED on demand (MSE, WebAudio, WebGL, HW on-demand).\n");
+    } else {
+        update_memory_pressure_limit(std::max<uint32_t>(config_.memory_limit_mb, config_.warn_threshold_mb + 128u));
+        std::fprintf(stderr, "[CrummyHunt] Media/Heavy flags DISABLED (restored strict low-RAM defaults).\n");
+    }
+
+    if (reload_page && web_view_) {
+        webkit_web_view_reload(web_view_);
+    }
+}
+
+void WpeBridge::update_memory_pressure_limit(uint32_t hard_limit_mb) {
+    const uint32_t clamped = std::max<uint32_t>(hard_limit_mb, 96u);
+    WebKitMemoryPressureSettings* mem_pressure = webkit_memory_pressure_settings_new();
+    webkit_memory_pressure_settings_set_memory_limit(mem_pressure, clamped);
+    webkit_memory_pressure_settings_set_conservative_threshold(mem_pressure, 0.55);
+    webkit_memory_pressure_settings_set_strict_threshold(mem_pressure, 0.80);
+    webkit_memory_pressure_settings_set_kill_threshold(mem_pressure, 0.96);
+    webkit_memory_pressure_settings_set_poll_interval(mem_pressure, 10.0);
+
+#if defined(CRUMMY_WPE_API_2)
+    webkit_network_session_set_memory_pressure_settings(mem_pressure);
+#else
+    if (web_context_) {
+        WebKitWebsiteDataManager* active_mgr = webkit_web_context_get_website_data_manager(web_context_);
+        if (active_mgr) {
+            webkit_website_data_manager_set_memory_pressure_settings(mem_pressure);
+        }
+    }
+#endif
+
+    webkit_memory_pressure_settings_free(mem_pressure);
 }
 
 void WpeBridge::shutdown() {

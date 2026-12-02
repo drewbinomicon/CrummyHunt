@@ -11,7 +11,8 @@ export const BuildGuide: React.FC<BuildGuideProps> = ({ onJumpToSource }) => {
   const [noCompositing, setNoCompositing] = useState(true);
   const [shmOnly, setShmOnly] = useState(false);
   const [persistent, setPersistent] = useState(false);
-  const [memLimitMb, setMemLimitMb] = useState(192);
+  const [warnMb, setWarnMb] = useState(188);
+  const [memLimitMb, setMemLimitMb] = useState(384);
   const [width, setWidth] = useState(1024);
   const [height, setHeight] = useState(720);
   const [startUrl, setStartUrl] = useState('https://lite.duckduckgo.com/lite/');
@@ -31,12 +32,13 @@ cmake --build build -j"$(nproc)"`;
     if (noCompositing) parts.push('--no-compositing');
     if (shmOnly) parts.push('--shm-only');
     if (persistent) parts.push('--persistent');
-    if (memLimitMb !== 192) parts.push(`--mem-limit-mb ${memLimitMb}`);
+    if (warnMb !== 188) parts.push(`--warn-mb ${warnMb}`);
+    if (memLimitMb !== 384) parts.push(`--mem-limit-mb ${memLimitMb}`);
     if (width !== 1024) parts.push(`--width ${width}`);
     if (height !== 720) parts.push(`--height ${height}`);
     if (startUrl.trim()) parts.push(startUrl.trim());
     return parts.join(' ');
-  }, [noCompositing, shmOnly, persistent, memLimitMb, width, height, startUrl]);
+  }, [noCompositing, shmOnly, persistent, warnMb, memLimitMb, width, height, startUrl]);
 
   const copyText = async (id: string, text: string) => {
     try {
@@ -220,18 +222,33 @@ cmake --build build -j"$(nproc)"`;
               </label>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2 border-t border-[#262c36]">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4 pt-2 border-t border-[#262c36]">
               <div>
                 <label className="block text-[11px] text-[#8b949e] mb-1">
-                  Memory pressure cap (MB)
+                  RAM warn cap (MB)
                 </label>
                 <input
                   type="number"
                   min={64}
-                  max={1024}
+                  max={2048}
+                  step={25}
+                  value={warnMb}
+                  onChange={(e) => setWarnMb(Math.max(64, Number(e.target.value) || 188))}
+                  className="w-full bg-[#0d1117] border border-[#262c36] rounded-md px-2.5 py-1.5 text-xs font-mono tabular-nums text-[#e6edf3] focus:outline-none focus:border-[#3b82f6]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-[#8b949e] mb-1">
+                  Hard pressure cap (MB)
+                </label>
+                <input
+                  type="number"
+                  min={64}
+                  max={2048}
                   step={32}
                   value={memLimitMb}
-                  onChange={(e) => setMemLimitMb(Math.max(32, Number(e.target.value) || 192))}
+                  onChange={(e) => setMemLimitMb(Math.max(64, Number(e.target.value) || 384))}
                   className="w-full bg-[#0d1117] border border-[#262c36] rounded-md px-2.5 py-1.5 text-xs font-mono tabular-nums text-[#e6edf3] focus:outline-none focus:border-[#3b82f6]"
                 />
               </div>

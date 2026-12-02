@@ -31,10 +31,21 @@ void print_usage(const char* prog) {
         << "  --no-compositing      Set WEBKIT_DISABLE_COMPOSITING_MODE=1 before WebKit init\n"
         << "  --shm-only            Force WPEBackend-fdo SHM buffer export (X11/GLX fallback)\n"
         << "  --persistent          Use persistent WebsiteDataManager instead of ephemeral context\n"
-        << "  --mem-limit-mb <N>    WebKitWebProcess memory pressure cap in MB (default: 192)\n"
+        << "  --warn-mb <N>         Initial RSS warning threshold in MB, repeats every +25 MB (default: 188)\n"
+        << "  --mem-limit-mb <N>    Hard WebKitWebProcess memory pressure cap in MB (default: 384)\n"
         << "  --width <N>           Initial window width in pixels (default: 1024)\n"
         << "  --height <N>          Initial window height in pixels (default: 720)\n"
         << "  -h, --help            Show this help message\n";
+}
+
+// Samples live /proc process-tree RSS every 1.5s while Media mode is OFF.
+void memory_monitor_timeout(void* data) {
+    auto* window = static_cast<crummy::BrowserWindow*>(data);
+    if (!window || !window->shown() || g_quit_requested) {
+        return;
+    }
+    window->poll_memory_usage();
+    Fl::repeat_timeout(1.5, &memory_monitor_timeout, data);
 }
 
 // Pumps pending GLib main context events without blocking the FLTK UI loop.
@@ -80,9 +91,14 @@ int main(int argc, char** argv) {
             config.shm_only = true;
         } else if (arg == "--persistent") {
             config.ephemeral = false;
+        } else if (arg == "--warn-mb" && i + 1 < argc) {
+            const int val = std::atoi(argv[++i]);
+            if (val >= 64) {
+                config.warn_threshold_mb = static_cast<uint32_t>(val);
+            }
         } else if (arg == "--mem-limit-mb" && i + 1 < argc) {
             const int val = std::atoi(argv[++i]);
-            if (val >= 32) {
+            if (val >= 64) {
                 config.memory_limit_mb = static_cast<uint32_t>(val);
             }
         } else if (arg == "--width" && i + 1 < argc) {
@@ -124,12 +140,14 @@ int main(int argc, char** argv) {
     crummy::BrowserWindow window(win_w, win_h, config);
     window.show(1, argv);
 
-    // Integrate GLib main loop cleanly inside FLTK's timer scheduler.
+    // Integrate GLib main loop and Linux /proc RSS monitor cleanly inside FLTK's timer scheduler.
     Fl::add_timeout(0.008, &glib_pump_timeout, &window);
+    Fl::add_timeout(1.5, &memory_monitor_timeout, &window);
 
     const int rc = Fl::run();
 
-    // Ensure GLib timeout is removed and WPE/WebKit subprocesses are torn down cleanly.
+    // Ensure FLTK timers are removed and WPE/WebKit subprocesses are torn down cleanly.
+    Fl::remove_timeout(&memory_monitor_timeout, &window);
     Fl::remove_timeout(&glib_pump_timeout, &window);
     window.shutdown_and_close();
 
